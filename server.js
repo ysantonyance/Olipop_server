@@ -1,14 +1,34 @@
+require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const admin = require('firebase-admin');
 
-admin.initializeApp({
-    credential: admin.credential.cert({
-        projectId: process.env.FIREBASE_PROJECT_ID,
-        privateKey: process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n'),
-        clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-    })
-});
+let firebaseInitialized = false;
+
+try {
+    let serviceAccount;
+
+    if (process.env.FIREBASE_SERVICE_ACCOUNT) {
+        serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+        console.log('Using FIREBASE_SERVICE_ACCOUNT');
+    } else {
+        serviceAccount = {
+            projectId: process.env.FIREBASE_PROJECT_ID,
+            privateKey: process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n'),
+            clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+        };
+    }
+
+    admin.initializeApp({
+        credential: admin.credential.cert(serviceAccount)
+    });
+
+    firebaseInitialized = true;
+    console.log('Firebase initialized successfully');
+} catch (error) {
+    console.error('Firebase initialization failed:', error.message);
+}
+
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -34,6 +54,10 @@ async function addToFirebase(collection, data) {
 }
 
 app.get('/', (req, res) => {
+    if (!firebaseInitialized) {
+        return res.status(500).json({ error: 'Firebase not initialized' });
+    }
+
     res.type('html').send(`
         <!DOCTYPE html>
         <html>
@@ -49,6 +73,7 @@ app.get('/', (req, res) => {
         </head>
         <body>
             <h1>E-Commerce API Server</h1>
+            <p>Status: ${firebaseInitialized ? 'Connected to Firebase' : 'Firebase connection failed'}</p>
             <p>Available endpoints:</p>
             <div class="endpoint"><span class="method">GET</span> <span class="path">/api/products</span> - Get all products</div>
             <div class="endpoint"><span class="method">GET</span> <span class="path">/api/categories</span> - Get all categories</div>
@@ -61,6 +86,10 @@ app.get('/', (req, res) => {
 });
 
 app.get('/api/products', async (req, res) => {
+    if (!firebaseInitialized) {
+        return res.status(500).json({ error: 'Firebase not initialized' });
+    }
+
     try {
         const products = await getFromFirebase('products');
         res.json(products);
@@ -71,6 +100,10 @@ app.get('/api/products', async (req, res) => {
 });
 
 app.get('/api/categories', async (req, res) => {
+    if (!firebaseInitialized) {
+        return res.status(500).json({ error: 'Firebase not initialized' });
+    }
+
     try {
         const categories = await getFromFirebase('categories');
         res.json(categories);
@@ -80,6 +113,10 @@ app.get('/api/categories', async (req, res) => {
 });
 
 app.post('/api/products', async (req, res) => {
+    if (!firebaseInitialized) {
+        return res.status(500).json({ error: 'Firebase not initialized' });
+    }
+
     try {
         const product = req.body;
         await admin.firestore().collection('products').doc(product.id).set(product);
@@ -90,6 +127,10 @@ app.post('/api/products', async (req, res) => {
 });
 
 app.put('/api/products/:id', async (req, res) => {
+    if (!firebaseInitialized) {
+        return res.status(500).json({ error: 'Firebase not initialized' });
+    }
+
     try {
         const { id } = req.params;
         const product = req.body;
@@ -101,6 +142,10 @@ app.put('/api/products/:id', async (req, res) => {
 });
 
 app.delete('/api/products/:id', async (req, res) => {
+    if (!firebaseInitialized) {
+        return res.status(500).json({ error: 'Firebase not initialized' });
+    }
+
     try {
         const { id } = req.params;
         await admin.firestore().collection('products').doc(id).delete();
